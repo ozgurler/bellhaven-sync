@@ -1,0 +1,38 @@
+# Daily run of the Bellhaven ownership pipeline. It only PROPOSES changes; a person approves
+# them in the review app. The SQLite decision log (bellhaven_sync.db) lives in the repo:
+# each run reads it, adds any new proposals, and commits it back, so items already
+# approved or rejected are never re-proposed.
+name: bellhaven-daily-sync
+on:
+  schedule:
+    - cron: "17 11 * * *"   # 11:17 UTC daily (~6 AM Eastern), before reps start
+  workflow_dispatch: {}
+
+permissions:
+  contents: write            # needed to commit the decision log back
+
+concurrency: bellhaven-sync  # never two runs at once
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Run pipeline (proposals only, no CRM writes)
+        env:
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+        run: python -m sync.run --report
+      - name: Commit updated decision log
+        run: |
+          git config user.name "bellhaven-sync-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add bellhaven_sync.db
+          if git diff --cached --quiet; then
+            echo "Decision log unchanged."
+          else
+            git commit -m "Daily sync: update decision log [skip ci]"
+            git push
+          fi
