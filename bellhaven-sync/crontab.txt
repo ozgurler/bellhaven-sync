@@ -1,3 +1,0 @@
-# Local alternative to the GitHub Actions workflow: run the pipeline every day at 6:17 AM.
-# flock prevents overlapping runs; output is appended to a log.
-17 6 * * * cd $HOME/bellhaven-sync && CRM_TOKEN=xxxx /usr/bin/flock -n /tmp/bellhaven.lock python3 -m sync.run >> logs/sync.log 2>&1
